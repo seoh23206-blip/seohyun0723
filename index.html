@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>함수 그래프 플로터</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c14;
+    --panel: #0d1420;
+    --border: #1e2d45;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #a855f7;
+    --accent4: #22c55e;
+    --text: #c9d8e8;
+    --text-dim: #4a6080;
+    --grid: rgba(30,45,69,0.6);
+    --axis: rgba(0,229,255,0.25);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Background stars */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, rgba(0,229,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 10%, rgba(168,85,247,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 80%, rgba(0,229,255,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 10% 70%, rgba(168,85,247,0.2) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 60%, rgba(0,229,255,0.15) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(8,12,20,0.8);
+    backdrop-filter: blur(12px);
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .logo span {
+    color: var(--accent3);
+  }
+
+  .subtitle {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .main {
+    display: flex;
+    flex: 1;
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+  }
+
+  /* LEFT PANEL */
+  .panel {
+    width: 300px;
+    min-width: 300px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .panel-section {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  /* Function inputs */
+  .func-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .func-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    transition: border-color 0.2s;
+    position: relative;
+  }
+
+  .func-row:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(0,229,255,0.15);
+  }
+
+  .func-color {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 0 6px currentColor;
+  }
+
+  .func-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  .func-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+  }
+
+  .func-toggle {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    color: var(--text-dim);
+    font-size: 10px;
+  }
+
+  .func-toggle.active {
+    background: rgba(0,229,255,0.1);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-add {
+    width: 100%;
+    padding: 8px;
+    background: transparent;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    color: var(--text-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+    letter-spacing: 1px;
+  }
+
+  .btn-add:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,255,0.05);
+  }
+
+  /* Range sliders */
+  .range-group { display: flex; flex-direction: column; gap: 10px; }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .range-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 30px;
+    flex-shrink: 0;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .range-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    width: 36px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* Presets */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .preset-btn {
+    padding: 7px 6px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-align: left;
+    line-height: 1.4;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--accent3);
+    color: var(--accent3);
+    background: rgba(168,85,247,0.07);
+  }
+
+  .preset-expr {
+    display: block;
+    font-size: 9px;
+    opacity: 0.6;
+    margin-top: 2px;
+  }
+
+  /* Info box */
+  .info-box {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.7;
+  }
+
+  .info-box strong { color: var(--accent); }
+
+  /* CANVAS AREA */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+
+  /* Coordinate display */
+  .coord-display {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    background: rgba(13,20,32,0.85);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+
+  .coord-display span { color: var(--accent); }
+
+  /* Error message */
+  .error-msg {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,80,80,0.1);
+    border: 1px solid rgba(255,80,80,0.4);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: #ff5050;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .error-msg.show { opacity: 1; }
+
+  /* Controls hint */
+  .hint {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    line-height: 1.8;
+    pointer-events: none;
+  }
+
+  /* Scrollbar */
+  .panel::-webkit-scrollbar { width: 4px; }
+  .panel::-webkit-scrollbar-track { background: transparent; }
+  .panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media (max-width: 600px) {
+    .panel { width: 100%; min-width: unset; max-height: 45vh; border-right: none; border-bottom: 1px solid var(--border); }
+    .main { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">f(x) <span>//</span> Graph Plotter</div>
+    <div class="subtitle">함수 그래프 시각화 도구</div>
+  </div>
+</header>
+
+<div class="main">
+  <!-- LEFT PANEL -->
+  <div class="panel">
+
+    <!-- Functions -->
+    <div class="panel-section">
+      <div class="section-label">함수 입력</div>
+      <div class="func-list" id="funcList"></div>
+      <button class="btn-add" id="btnAdd">+ 함수 추가</button>
+    </div>
+
+    <!-- Range -->
+    <div class="panel-section">
+      <div class="section-label">범위 설정</div>
+      <div class="range-group">
+        <div class="range-row">
+          <span class="range-name">x min</span>
+          <input type="range" id="xMin" min="-50" max="-1" value="-10" step="1">
+          <span class="range-val" id="xMinVal">-10</span>
+        </div>
+        <div class="range-row">
+          <span class="range-name">x max</span>
+          <input type="range" id="xMax" min="1" max="50" value="10" step="1">
+          <span class="range-val" id="xMaxVal">10</span>
+        </div>
+        <div class="range-row">
+          <span class="range-name">y min</span>
+          <input type="range" id="yMin" min="-50" max="-1" value="-10" step="1">
+          <span class="range-val" id="yMinVal">-10</span>
+        </div>
+        <div class="range-row">
+          <span class="range-name">y max</span>
+          <input type="range" id="yMax" min="1" max="50" value="10" step="1">
+          <span class="range-val" id="yMaxVal">10</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Presets -->
+    <div class="panel-section">
+      <div class="section-label">예시 함수</div>
+      <div class="preset-grid">
+        <button class="preset-btn" data-expr="x^2">이차함수<span class="preset-expr">x²</span></button>
+        <button class="preset-btn" data-expr="x^3 - 3*x">삼차함수<span class="preset-expr">x³ - 3x</span></button>
+        <button class="preset-btn" data-expr="sin(x)">사인파<span class="preset-expr">sin(x)</span></button>
+        <button class="preset-btn" data-expr="cos(x)">코사인<span class="preset-expr">cos(x)</span></button>
+        <button class="preset-btn" data-expr="tan(x)">탄젠트<span class="preset-expr">tan(x)</span></button>
+        <button class="preset-btn" data-expr="sqrt(abs(x))">루트<span class="preset-expr">√|x|</span></button>
+        <button class="preset-btn" data-expr="1/x">역함수<span class="preset-expr">1/x</span></button>
+        <button class="preset-btn" data-expr="exp(x)">지수함수<span class="preset-expr">eˣ</span></button>
+        <button class="preset-btn" data-expr="log(abs(x))">로그함수<span class="preset-expr">log|x|</span></button>
+        <button class="preset-btn" data-expr="sin(x)/x">sinc<span class="preset-expr">sin(x)/x</span></button>
+      </div>
+    </div>
+
+    <!-- Tips -->
+    <div class="panel-section">
+      <div class="section-label">사용법</div>
+      <div class="info-box">
+        <strong>연산자:</strong> + − * / ^<br>
+        <strong>함수:</strong> sin, cos, tan<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;sqrt, abs, log, exp<br>
+        <strong>상수:</strong> pi (π), e<br>
+        <br>
+        <strong>예시:</strong> 2*sin(3*x) + 1<br>
+        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;x^2 * cos(x)
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-wrap">
+    <canvas id="graph"></canvas>
+    <div class="hint">드래그: 이동 &nbsp;|&nbsp; 스크롤: 확대/축소</div>
+    <div class="coord-display">x: <span id="cx">0.00</span> &nbsp; y: <span id="cy">0.00</span></div>
+    <div class="error-msg" id="errMsg"></div>
+  </div>
+</div>
+
+<script>
+// ── Colors for functions ──
+const COLORS = ['#00e5ff','#ff6b35','#a855f7','#22c55e','#f59e0b','#ec4899'];
+
+// ── State ──
+let functions = [];
+let funcIdCounter = 0;
+
+let xMin = -10, xMax = 10, yMin = -10, yMax = 10;
+
+// Pan/zoom state
+let isDragging = false;
+let dragStart = {x:0, y:0};
+let viewAtDrag = {};
+
+// ── Canvas setup ──
+const canvas = document.getElementById('graph');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  canvas.style.width = wrap.clientWidth + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+  draw();
+}
+
+// ── Math expression parser ──
+function parseExpr(expr) {
+  let e = expr
+    .replace(/\^/g, '**')
+    .replace(/(\d)(x)/g, '$1*$2')
+    .replace(/pi/g, 'Math.PI')
+    .replace(/\be\b/g, 'Math.E')
+    .replace(/\bsin\b/g, 'Math.sin')
+    .replace(/\bcos\b/g, 'Math.cos')
+    .replace(/\btan\b/g, 'Math.tan')
+    .replace(/\bsqrt\b/g, 'Math.sqrt')
+    .replace(/\babs\b/g, 'Math.abs')
+    .replace(/\blog\b/g, 'Math.log')
+    .replace(/\bexp\b/g, 'Math.exp')
+    .replace(/\bfloor\b/g, 'Math.floor')
+    .replace(/\bceil\b/g, 'Math.ceil');
+  return new Function('x', `"use strict"; try { return ${e}; } catch(e){ return NaN; }`);
+}
+
+// ── Drawing ──
+function worldToCanvas(wx, wy) {
+  const W = canvas.width, H = canvas.height;
+  return {
+    x: (wx - xMin) / (xMax - xMin) * W,
+    y: H - (wy - yMin) / (yMax - yMin) * H
+  };
+}
+
+function canvasToWorld(cx, cy) {
+  const W = canvas.width, H = canvas.height;
+  return {
+    x: xMin + (cx / W) * (xMax - xMin),
+    y: yMin + ((H - cy) / H) * (yMax - yMin)
+  };
+}
+
+function niceStep(range) {
+  const raw = range / 8;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const nice = [1,2,5,10].map(f => f * mag);
+  return nice.find(n => range / n <= 10) || nice[nice.length-1];
+}
+
+function draw() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  ctx.fillStyle = '#080c14';
+  ctx.fillRect(0,0,W,H);
+
+  // Grid
+  const xStep = niceStep(xMax - xMin);
+  const yStep = niceStep(yMax - yMin);
+
+  ctx.lineWidth = 1;
+
+  // Minor grid
+  ctx.strokeStyle = 'rgba(30,45,69,0.5)';
+  ctx.beginPath();
+  for (let x = Math.ceil(xMin/xStep)*xStep; x <= xMax; x += xStep) {
+    const p = worldToCanvas(x, 0);
+    ctx.moveTo(p.x, 0); ctx.lineTo(p.x, H);
+  }
+  for (let y = Math.ceil(yMin/yStep)*yStep; y <= yMax; y += yStep) {
+    const p = worldToCanvas(0, y);
+    ctx.moveTo(0, p.y); ctx.lineTo(W, p.y);
+  }
+  ctx.stroke();
+
+  // Axes
+  const origin = worldToCanvas(0, 0);
+  ctx.strokeStyle = 'rgba(0,229,255,0.3)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, origin.y); ctx.lineTo(W, origin.y);
+  ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, H);
+  ctx.stroke();
+
+  // Axis labels
+  ctx.fillStyle = 'rgba(74,96,128,0.9)';
+  ctx.font = `${11 * devicePixelRatio}px Space Mono, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+
+  for (let x = Math.ceil(xMin/xStep)*xStep; x <= xMax; x += xStep) {
+    if (Math.abs(x) < xStep * 0.01) continue;
+    const p = worldToCanvas(x, 0);
+    const label = +x.toFixed(6);
+    const ly = Math.min(Math.max(origin.y + 4*devicePixelRatio, 4), H - 14*devicePixelRatio);
+    ctx.fillText(label, p.x, ly);
+  }
+
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let y = Math.ceil(yMin/yStep)*yStep; y <= yMax; y += yStep) {
+    if (Math.abs(y) < yStep * 0.01) continue;
+    const p = worldToCanvas(0, y);
+    const label = +y.toFixed(6);
+    const lx = Math.min(Math.max(origin.x - 4*devicePixelRatio, 4), W - 4);
+    ctx.fillText(label, lx, p.y);
+  }
+
+  // Functions
+  const steps = W * 2;
+  const dx = (xMax - xMin) / steps;
+
+  functions.forEach(fn => {
+    if (!fn.active || !fn.expr.trim()) return;
+    let f;
+    try { f = parseExpr(fn.expr); } catch(e) { return; }
+
+    ctx.strokeStyle = fn.color;
+    ctx.lineWidth = 2.2 * devicePixelRatio;
+    ctx.shadowColor = fn.color;
+    ctx.shadowBlur = 8 * devicePixelRatio;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+
+    let penDown = false;
+    let prevY = null;
+
+    for (let i = 0; i <= steps; i++) {
+      const wx = xMin + i * dx;
+      const wy = f(wx);
+
+      if (!isFinite(wy) || isNaN(wy)) {
+        penDown = false;
+        prevY = null;
+        continue;
+      }
+
+      // Discontinuity detection
+      if (prevY !== null && Math.abs(wy - prevY) > (yMax - yMin) * 2) {
+        penDown = false;
+      }
+      prevY = wy;
+
+      const p = worldToCanvas(wx, wy);
+
+      if (!penDown) {
+        ctx.moveTo(p.x, p.y);
+        penDown = true;
+      } else {
+        ctx.lineTo(p.x, p.y);
+      }
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  });
+}
+
+// ── Function list UI ──
+function addFunction(expr = '') {
+  const id = funcIdCounter++;
+  const color = COLORS[functions.length % COLORS.length];
+  const fn = { id, expr, color, active: true };
+  functions.push(fn);
+  renderFuncList();
+  draw();
+  return fn;
+}
+
+function renderFuncList() {
+  const list = document.getElementById('funcList');
+  list.innerHTML = '';
+
+  functions.forEach((fn, i) => {
+    const row = document.createElement('div');
+    row.className = 'func-row';
+
+    const dot = document.createElement('div');
+    dot.className = 'func-color';
+    dot.style.backgroundColor = fn.color;
+    dot.style.color = fn.color;
+
+    const lbl = document.createElement('span');
+    lbl.className = 'func-label';
+    lbl.textContent = `f${i+1}=`;
+
+    const input = document.createElement('input');
+    input.className = 'func-input';
+    input.type = 'text';
+    input.value = fn.expr;
+    input.placeholder = 'sin(x), x^2, ...';
+    input.addEventListener('input', () => {
+      fn.expr = input.value;
+      draw();
+    });
+
+    const toggle = document.createElement('button');
+    toggle.className = 'func-toggle' + (fn.active ? ' active' : '');
+    toggle.textContent = '●';
+    toggle.title = '표시/숨기기';
+    toggle.addEventListener('click', () => {
+      fn.active = !fn.active;
+      toggle.className = 'func-toggle' + (fn.active ? ' active' : '');
+      draw();
+    });
+
+    row.appendChild(dot);
+    row.appendChild(lbl);
+    row.appendChild(input);
+    row.appendChild(toggle);
+    list.appendChild(row);
+  });
+}
+
+// ── Range sliders ──
+function initRangeSliders() {
+  const bind = (id, valId, onUpdate) => {
+    const el = document.getElementById(id);
+    const valEl = document.getElementById(valId);
+    el.addEventListener('input', () => {
+      valEl.textContent = el.value;
+      onUpdate(parseFloat(el.value));
+    });
+  };
+  bind('xMin','xMinVal', v => { xMin = v; draw(); });
+  bind('xMax','xMaxVal', v => { xMax = v; draw(); });
+  bind('yMin','yMinVal', v => { yMin = v; draw(); });
+  bind('yMax','yMaxVal', v => { yMax = v; draw(); });
+}
+
+// ── Presets ──
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const expr = btn.dataset.expr;
+    if (functions.length === 0) {
+      addFunction(expr);
+    } else {
+      // Add to first empty or add new
+      const empty = functions.find(f => !f.expr.trim());
+      if (empty) {
+        empty.expr = expr;
+        renderFuncList();
+        draw();
+      } else {
+        addFunction(expr);
+      }
+    }
+    const inputs = document.querySelectorAll('.func-input');
+    if (inputs.length) inputs[inputs.length-1].value = expr;
+  });
+});
+
+document.getElementById('btnAdd').addEventListener('click', () => addFunction(''));
+
+// ── Mouse coordinate display ──
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * devicePixelRatio;
+  const cy = (e.clientY - rect.top) * devicePixelRatio;
+  const w = canvasToWorld(cx, cy);
+  document.getElementById('cx').textContent = w.x.toFixed(3);
+  document.getElementById('cy').textContent = w.y.toFixed(3);
+
+  if (isDragging) {
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    const rangeX = viewAtDrag.xMax - viewAtDrag.xMin;
+    const rangeY = viewAtDrag.yMax - viewAtDrag.yMin;
+    const rect2 = canvas.getBoundingClientRect();
+    xMin = viewAtDrag.xMin - dx / rect2.width * rangeX;
+    xMax = viewAtDrag.xMax - dx / rect2.width * rangeX;
+    yMin = viewAtDrag.yMin + dy / rect2.height * rangeY;
+    yMax = viewAtDrag.yMax + dy / rect2.height * rangeY;
+    syncSliders();
+    draw();
+  }
+});
+
+canvas.addEventListener('mousedown', e => {
+  isDragging = true;
+  dragStart = {x: e.clientX, y: e.clientY};
+  viewAtDrag = {xMin, xMax, yMin, yMax};
+  canvas.style.cursor = 'grabbing';
+});
+
+window.addEventListener('mouseup', () => {
+  isDragging = false;
+  canvas.style.cursor = 'crosshair';
+});
+
+// Zoom with scroll
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width;
+  const my = (e.clientY - rect.top) / rect.height;
+  const wx = xMin + mx * (xMax - xMin);
+  const wy = yMax - my * (yMax - yMin);
+
+  const factor = e.deltaY > 0 ? 1.12 : 0.89;
+  xMin = wx + (xMin - wx) * factor;
+  xMax = wx + (xMax - wx) * factor;
+  yMin = wy + (yMin - wy) * factor;
+  yMax = wy + (yMax - wy) * factor;
+  syncSliders();
+  draw();
+}, { passive: false });
+
+function syncSliders() {
+  const set = (id, valId, val) => {
+    const el = document.getElementById(id);
+    const valEl = document.getElementById(valId);
+    const clamped = Math.max(parseFloat(el.min), Math.min(parseFloat(el.max), Math.round(val)));
+    el.value = clamped;
+    valEl.textContent = clamped;
+  };
+  set('xMin','xMinVal', xMin);
+  set('xMax','xMaxVal', xMax);
+  set('yMin','yMinVal', yMin);
+  set('yMax','yMaxVal', yMax);
+}
+
+// ── Init ──
+initRangeSliders();
+addFunction('sin(x)');
+addFunction('x^2 / 4');
+
+window.addEventListener('resize', resize);
+resize();
+</script>
+</body>
+</html>
